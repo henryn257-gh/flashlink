@@ -39,6 +39,8 @@ export function isValidDeck(
     typeof deck.version !== "number" ||
     typeof deck.title !== "string" ||
     typeof deck.description !== "string" ||
+    (deck.author !== undefined &&
+      typeof deck.author !== "string") ||
     !Array.isArray(deck.cards)
   ) {
     return false;

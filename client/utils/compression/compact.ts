@@ -24,6 +24,8 @@ export const compactCompression: CompressionStrategy = {
       deck.title,
       deck.description,
       deck.cards.map((c) => [c.term, c.definition]),
+      // Added last, and only if set, so links without a name stay the same.
+      ...(deck.author?.trim() ? [deck.author.trim()] : []),
     ];
     const bytes = await pipe(
       new TextEncoder().encode(JSON.stringify(rows)),
@@ -44,11 +46,12 @@ export const compactCompression: CompressionStrategy = {
       Uint8Array.from(binary, (ch) => ch.charCodeAt(0)),
       new DecompressionStream("deflate-raw")
     );
-    const [title, description, rows] = JSON.parse(new TextDecoder().decode(bytes));
+    const [title, description, rows, author] = JSON.parse(new TextDecoder().decode(bytes));
     const deck = {
       version: 1,
       title,
       description,
+      ...(author === undefined ? {} : { author }),
       cards: (rows as [string, string][]).map(([term, definition]) => ({ term, definition })),
     };
     if (!isValidDeck(deck)) throw new Error("Invalid deck data.");

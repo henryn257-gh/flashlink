@@ -371,6 +371,10 @@ function StudyReady({
                   "Untitled Set"}
               </h1>
 
+              <p className="mt-1 break-words text-sm text-muted-foreground">
+                By {deck.author?.trim() || "Unknown"}
+              </p>
+
               {deck.description && (
                 <p className="mt-2 text-muted-foreground">
                   {deck.description}
@@ -452,6 +456,10 @@ function StudyReady({
                 {deck.title ||
                   "Untitled Set"}
               </h1>
+
+              <p className="mt-1 break-words text-sm text-muted-foreground">
+                By {deck.author?.trim() || "Unknown"}
+              </p>
 
               {deck.description && (
                 <p className="mt-2 max-w-2xl text-muted-foreground">

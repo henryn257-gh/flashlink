@@ -48,6 +48,7 @@ function Create() {
   const [title, setTitle] = useState("");
   const [description, setDescription] =
     useState("");
+  const [author, setAuthor] = useState("");
 
   const [cards, setCards] = useState<DeckCard[]>([
     createCard(),
@@ -88,9 +89,10 @@ function Create() {
       version: 1,
       title,
       description,
+      author: author.trim() || undefined,
       cards,
     }),
-    [title, description, cards]
+    [title, description, author, cards]
   );
 
   /*
@@ -141,6 +143,7 @@ async function loadEditDeck() {
 
       setTitle(existingDeck.title);
       setDescription(existingDeck.description);
+      setAuthor(existingDeck.author ?? "");
 
       setCards(
         existingDeck.cards.length > 0
@@ -456,6 +459,27 @@ async function loadEditDeck() {
                     placeholder="A quick review set for..."
                     rows={3}
                     className="w-full resize-y rounded-lg border border-border bg-background px-3 py-2.5 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="deck-author"
+                    className="mb-2 block text-sm font-medium"
+                  >
+                    Your name or nickname (optional)
+                  </label>
+
+                  <input
+                    id="deck-author"
+                    value={author}
+                    maxLength={40}
+                    onChange={(event) => {
+                      setAuthor(event.target.value);
+                      invalidateGeneratedLink();
+                    }}
+                    placeholder="Anyone with the link can see this"
+                    className="w-full rounded-lg border border-border bg-background px-3 py-2.5 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
                   />
                 </div>
               </div>

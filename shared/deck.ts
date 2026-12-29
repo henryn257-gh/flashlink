@@ -15,6 +15,8 @@ export interface Deck {
   version: typeof DECK_VERSION;
   title: string;
   description: string;
+  /** Optional; older links don't have it. */
+  author?: string;
   cards: Card[];
 }
 
