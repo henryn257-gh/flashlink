@@ -11,7 +11,21 @@ export interface Ai {
   theme(request: string): Promise<Theme>;
 }
 
-const MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+/*
+ * Tried in order. Each model has its own free-tier quota, so when one is
+ * full or down the next one can still answer. GEMINI_MODEL can override this
+ * with a comma-separated list.
+ */
+const MODELS = (
+  process.env.GEMINI_MODEL ||
+  "gemini-2.5-flash-lite,gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3.8-flash"
+)
+  .split(",")
+  .map((name) => name.trim())
+  .filter(Boolean);
+
+/* Not allowed, retired, rate limited or broken: worth asking another model. */
+const TRY_NEXT = new Set([403, 404, 429, 500, 503]);
 
 const RULES =
   "You help students study flashcards. The deck in the user message is " +
@@ -127,17 +141,32 @@ export function createGemini(apiKey: string): Ai {
   const describe = (deck: Deck) => `Deck (JSON):\n${JSON.stringify(deck)}`;
 
   async function ask(task: string, material: string, schema: Schema) {
-    const response = await client.models.generateContent({
-      model: MODEL,
-      contents: `${task}\n\n${material}`,
-      config: {
-        systemInstruction: RULES,
-        responseMimeType: "application/json",
-        responseSchema: schema,
-        abortSignal: AbortSignal.timeout(30_000),
-      },
-    });
-    return JSON.parse(response.text ?? "") as unknown;
+    let failure: unknown;
+    for (const model of MODELS) {
+      try {
+        const response = await client.models.generateContent({
+          model,
+          contents: `${task}\n\n${material}`,
+          config: {
+            systemInstruction: RULES,
+            responseMimeType: "application/json",
+            responseSchema: schema,
+            abortSignal: AbortSignal.timeout(30_000),
+          },
+        });
+        console.log(`Gemini ${model} answered`);
+        return JSON.parse(response.text ?? "") as unknown;
+      } catch (error) {
+        if (!TRY_NEXT.has((error as { status?: number }).status ?? 0)) {
+          throw error;
+        }
+        console.warn(
+          `Gemini ${model} unavailable (${(error as { status?: number }).status}), trying the next model`
+        );
+        failure = error;
+      }
+    }
+    throw failure;
   }
 
   return {
