@@ -3,7 +3,7 @@ import {
   useMemo,
   useState,
 } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 
 import Button from "../components/common/Button";
 import Card from "../components/common/Card";
@@ -21,7 +21,7 @@ import {
   MAX_RECOMMENDED_URL_LENGTH,
 } from "../utils/compression";
 
-import { createStudyUrl } from "../utils/url";
+import { downloadDeck } from "../utils/deckFile";
 import type { CompressionStrategyName } from "../utils/compression/types";
 
 function createCard(): DeckCard {
@@ -36,15 +36,14 @@ function isCompressionStrategy(
 ): value is CompressionStrategyName {
   return (
     value === "single" ||
-    value === "chain"
+    value === "chain" ||
+    value === "compact"
   );
 }
 
 function Create() {
-  const [searchParams] = useSearchParams();
-
-  const editValue = searchParams.get("edit");
-  const isEditMode = Boolean(editValue);
+  const { hash } = useLocation();
+  const isEditMode = hash.length > 1;
 
   const [title, setTitle] = useState("");
   const [description, setDescription] =
@@ -95,27 +94,17 @@ function Create() {
   );
 
   /*
-   * Edit mode
+   * Edit mode: /create#<strategy>.<data>
    *
-   * Expected:
-   *
-   * /create?edit=/study/single/ABC123
-   *
-   * or:
-   *
-   * /create?edit=/study/chain/ABC123
-   *
-   * The compressed study URL contains the entire deck,
-   * so editing does not require a database.
+   * The link contains the entire deck, so editing
+   * does not require a database.
    */
 useEffect(() => {
-const editValue = searchParams.get("edit");
+const editValue = hash.slice(1);
 
 if (!editValue) {
   return;
 }
-
-const editUrlValue = editValue;
 
 let cancelled = false;
 
@@ -124,38 +113,7 @@ async function loadEditDeck() {
     setGenerationError(null);
 
     try {
-      /*
-       * `URLSearchParams.get()` already decodes the
-       * query parameter once.
-       *
-       * Example:
-       *
-       * /create?edit=%2Fstudy%2Fsingle%2FABC
-       *
-       * becomes:
-       *
-       * /study/single/ABC
-       */
-const editUrl = new URL(
-  editUrlValue,
-  window.location.origin
-);
-
-      const parts = editUrl.pathname
-        .split("/")
-        .filter(Boolean);
-
-      if (
-        parts.length !== 3 ||
-        parts[0] !== "study"
-      ) {
-        throw new Error(
-          "The edit link is invalid."
-        );
-      }
-
-      const strategy = parts[1];
-      const data = parts[2];
+      const [strategy, data] = editValue.split(".");
 
       if (!isCompressionStrategy(strategy)) {
         throw new Error(
@@ -227,7 +185,7 @@ const editUrl = new URL(
   return () => {
     cancelled = true;
   };
-}, [searchParams]);
+}, [hash]);
 
   const updateCard = (
     index: number,
@@ -343,13 +301,10 @@ const editUrl = new URL(
       const result =
         await encodeDeck(deck);
 
-      const url =
-        createStudyUrl(result);
-
       const info =
         getCompressionInfo(result);
 
-      setShareUrl(url);
+      setShareUrl(info.url);
       setUrlLength(info.length);
     } catch (error) {
       console.error(error);
@@ -725,10 +680,23 @@ const editUrl = new URL(
                       URL length: {urlLength}{" "}
                       characters
                     </p>
+
+                    <p className="mt-2 text-sm">
+                      If a link gets cut off,
+                      send the deck file
+                      instead.
+                    </p>
                   </div>
                 )}
 
                 <div className="mt-4 flex flex-wrap gap-3">
+                  <Button
+                    variant="secondary"
+                    onClick={() => downloadDeck(deck)}
+                  >
+                    Download file
+                  </Button>
+
                   <Button
                     onClick={copyLink}
                   >

@@ -2,6 +2,9 @@ import { useNavigate } from "react-router-dom";
 
 import Button from "../components/common/Button";
 import Navbar from "../components/common/Navbar";
+import { encodeDeck } from "../utils/compression";
+import { readDeckFile } from "../utils/deckFile";
+import { createStudyPath } from "../utils/url";
 
 function Home() {
   const navigate = useNavigate();
@@ -51,6 +54,7 @@ function Home() {
                   );
 
                   if (
+                    url.pathname === "/study" ||
                     url.pathname.startsWith("/study/")
                   ) {
                     navigate(
@@ -71,6 +75,28 @@ function Home() {
               Open Link
             </Button>
           </div>
+
+          <label className="mt-6 inline-block cursor-pointer text-sm text-muted-foreground underline focus-within:ring-2 focus-within:ring-primary">
+            Open a deck file
+            <input
+              type="file"
+              accept=".json,application/json"
+              className="sr-only"
+              onChange={async (event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (!file) {
+                  return;
+                }
+                try {
+                  const deck = await readDeckFile(file);
+                  navigate(createStudyPath(await encodeDeck(deck)));
+                } catch {
+                  window.alert("That doesn't look like a FlashLink deck file.");
+                }
+              }}
+            />
+          </label>
         </section>
       </main>
     </div>

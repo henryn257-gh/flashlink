@@ -5,6 +5,9 @@ import "./styles/index.css";
 import "./utils/compression/setup";
 
 import App from "./App";
+import { applySavedTheme } from "./hooks/useSettings";
+
+applySavedTheme();
 
 const rootElement = document.getElementById("root");
 

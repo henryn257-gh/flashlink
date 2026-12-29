@@ -13,6 +13,8 @@ interface CardProps {
   disabled?: boolean;
   footer?: ReactNode;
   className?: string;
+  termsFirst?: boolean;
+  animate?: boolean;
 }
 
 function Card({
@@ -23,7 +25,15 @@ function Card({
   disabled = false,
   footer,
   className = "",
+  termsFirst = true,
+  animate = true,
 }: CardProps) {
+  const front = termsFirst
+    ? { label: "Term", text: term || "No term" }
+    : { label: "Definition", text: definition || "No definition" };
+  const back = termsFirst
+    ? { label: "Definition", text: definition || "No definition" }
+    : { label: "Term", text: term || "No term" };
   const [internalFlipped, setInternalFlipped] =
     useState(false);
 
@@ -40,7 +50,7 @@ function Card({
     }
 
     setInternalFlipped(false);
-  }, [term, definition, isControlled]);
+  }, [term, definition, isControlled, termsFirst]);
 
   const handleFlip = () => {
     if (disabled) {
@@ -73,11 +83,7 @@ const handleKeyDown = (
       <div
         role="button"
         tabIndex={disabled ? -1 : 0}
-        aria-label={
-          flipped
-            ? "Flashcard definition. Press Space to show the term."
-            : "Flashcard term. Press Space to show the definition."
-        }
+        aria-label={`${(flipped ? back : front).label}: ${(flipped ? back : front).text}. Press Space to flip.`}
         aria-disabled={disabled}
         onClick={handleFlip}
         onKeyDown={handleKeyDown}
@@ -94,8 +100,7 @@ const handleKeyDown = (
           className={[
             "relative min-h-[320px] w-full",
             "[transform-style:preserve-3d]",
-            "transition-transform duration-500",
-            "ease-out",
+            animate ? "transition-transform duration-500 ease-out" : "",
             flipped
               ? "[transform:rotateY(180deg)]"
               : "",
@@ -112,11 +117,11 @@ const handleKeyDown = (
             ].join(" ")}
           >
             <span className="mb-4 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-              Term
+              {front.label}
             </span>
 
             <p className="max-w-2xl text-2xl font-semibold leading-relaxed sm:text-3xl">
-              {term || "No term"}
+              {front.text}
             </p>
 
             <span className="mt-8 text-sm text-muted-foreground">
@@ -136,11 +141,11 @@ const handleKeyDown = (
             ].join(" ")}
           >
             <span className="mb-4 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-              Definition
+              {back.label}
             </span>
 
             <p className="max-w-2xl text-xl leading-relaxed sm:text-2xl">
-              {definition || "No definition"}
+              {back.text}
             </p>
 
             <span className="mt-8 text-sm text-muted-foreground">

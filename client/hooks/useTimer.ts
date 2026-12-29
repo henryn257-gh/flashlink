@@ -32,96 +32,58 @@ export function useTimer({
   const [isRunning, setIsRunning] =
     useState(autoStart);
 
-  const intervalRef =
-    useRef<number | null>(null);
-
   const onCompleteRef =
     useRef(onComplete);
 
-  /*
-   * Keep the latest callback without forcing
-   * the timer interval to restart.
-   */
   useEffect(() => {
     onCompleteRef.current =
       onComplete;
   }, [onComplete]);
 
-  /*
-   * If the configured duration changes,
-   * reset the timer to the new duration.
-   */
   useEffect(() => {
     setRemaining(
       Math.max(0, duration)
     );
   }, [duration]);
 
-  const clearTimer = useCallback(() => {
-    if (intervalRef.current !== null) {
-      window.clearInterval(
-        intervalRef.current
-      );
-
-      intervalRef.current = null;
+  /* One interval for as long as the timer is running. */
+  useEffect(() => {
+    if (!isRunning) {
+      return;
     }
-  }, []);
 
-  const stop = useCallback(() => {
-    clearTimer();
-    setIsRunning(false);
-  }, [clearTimer]);
+    const id = window.setInterval(() => {
+      setRemaining((current) =>
+        Math.max(0, current - 1)
+      );
+    }, 1000);
+
+    return () => window.clearInterval(id);
+  }, [isRunning]);
+
+  useEffect(() => {
+    if (isRunning && remaining === 0) {
+      setIsRunning(false);
+      onCompleteRef.current?.();
+    }
+  }, [isRunning, remaining]);
 
   const start = useCallback(() => {
-    if (remaining <= 0) {
-      return;
+    if (remaining > 0) {
+      setIsRunning(true);
     }
+  }, [remaining]);
 
-    if (intervalRef.current !== null) {
-      return;
-    }
-
-    setIsRunning(true);
-
-    intervalRef.current =
-      window.setInterval(() => {
-        setRemaining((current) => {
-          if (current <= 1) {
-            clearTimer();
-            setIsRunning(false);
-
-            onCompleteRef.current?.();
-
-            return 0;
-          }
-
-          return current - 1;
-        });
-      }, 1000);
-  }, [clearTimer, remaining]);
+  const stop = useCallback(() => {
+    setIsRunning(false);
+  }, []);
 
   const reset = useCallback(() => {
-    clearTimer();
-
+    setIsRunning(false);
     setRemaining(
       Math.max(0, duration)
     );
-
-    setIsRunning(false);
-  }, [clearTimer, duration]);
-
-  /*
-   * Auto-start only when requested.
-   */
-  useEffect(() => {
-    if (autoStart) {
-      start();
-    }
-
-    return () => {
-      clearTimer();
-    };
-  }, [autoStart, clearTimer, start]);
+  }, [duration]);
 
   const isComplete =
     remaining === 0;

@@ -40,6 +40,8 @@ function App() {
           element={<Create />}
         />
 
+        <Route path="/study" element={<Study />} />
+
         <Route
           path="/study/:strategy/:data"
           element={<Study />}

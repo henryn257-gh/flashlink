@@ -10,9 +10,7 @@ const STUDY_PREFIX = "/study";
 export function createStudyPath(
   result: CompressionResult
 ): string {
-  return `${STUDY_PREFIX}/${encodeURIComponent(
-    result.strategy
-  )}/${encodeURIComponent(result.data)}`;
+  return `${STUDY_PREFIX}#${result.strategy}.${result.data}`;
 }
 
 export function createStudyUrl(

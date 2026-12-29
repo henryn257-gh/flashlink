@@ -3,10 +3,14 @@ import {
   useState,
 } from "react";
 import {
+  useLocation,
   useNavigate,
   useParams,
 } from "react-router-dom";
 
+import FloatingTimer from "../components/study/FloatingTimer";
+import MatchGame from "../components/study/MatchGame";
+import AiPanel from "../components/study/AiPanel";
 import Card from "../components/common/Card";
 import Navbar from "../components/common/Navbar";
 import ProgressBar from "../components/common/ProgressBar";
@@ -30,15 +34,20 @@ function isCompressionStrategy(
 ): value is CompressionStrategyName {
   return (
     value === "single" ||
-    value === "chain"
+    value === "chain" ||
+    value === "compact"
   );
 }
 
 function Study() {
-  const { strategy, data } = useParams<{
+  const params = useParams<{
     strategy: string;
     data: string;
   }>();
+  const { hash } = useLocation();
+  const [hashStrategy, hashData] = hash.slice(1).split(".");
+  const strategy = params.strategy ?? hashStrategy;
+  const data = params.data ?? hashData;
 
   const navigate = useNavigate();
 
@@ -124,15 +133,8 @@ function Study() {
       return;
     }
 
-    // Preserve the exact encoded study data.
-    const editPath =
-      `/study/${strategy}/${data}`;
-
-    navigate(
-      `/create?edit=${encodeURIComponent(
-        editPath
-      )}`
-    );
+    // Keep the deck after "#" so it never reaches the server.
+    navigate(`/create#${strategy}.${data}`);
   };
 
   if (status === "loading") {
@@ -206,6 +208,15 @@ function Study() {
   );
 }
 
+const MODES = [
+  ["cards", "Cards"],
+  ["quiz", "AI Quiz"],
+  ["match", "Match"],
+  ["summary", "AI Summary"],
+] as const;
+
+type Mode = (typeof MODES)[number][0];
+
 interface StudyReadyProps {
   deck: Deck;
   onEdit: () => void;
@@ -215,6 +226,17 @@ function StudyReady({
   deck,
   onEdit,
 }: StudyReadyProps) {
+  const {
+    settings,
+    setShuffle,
+    setTermsFirst,
+    setAnimation,
+    setTimer,
+    setDifficultOnly:
+      setDifficultOnlySetting,
+    setDarkMode,
+  } = useSettings();
+
   const {
     currentCard,
     currentIndex,
@@ -233,18 +255,12 @@ function StudyReady({
 
     difficultOnly,
     setDifficultOnly,
-  } = useStudy(deck.cards);
+  } = useStudy(deck.cards, {
+    shuffle: settings.shuffle,
+    difficultOnly: settings.difficultOnly,
+  });
 
-  const {
-    settings,
-    setShuffle,
-    setTermsFirst,
-    setAnimation,
-    setTimer,
-    setDifficultOnly:
-      setDifficultOnlySetting,
-    setDarkMode,
-  } = useSettings();
+  const [mode, setMode] = useState<Mode>("cards");
 
   const [settingsOpen, setSettingsOpen] =
     useState(false);
@@ -330,7 +346,7 @@ function StudyReady({
     setSettingsOpen(false);
   };
 
-  if (totalCards === 0) {
+  if (deck.cards.length === 0) {
     return (
       <div className="min-h-screen bg-background">
         <Navbar />
@@ -456,11 +472,36 @@ function StudyReady({
           </div>
         </header>
 
-        <section>
+        <nav aria-label="Study modes" className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {MODES.map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={mode === value}
+              onClick={() => setMode(value)}
+              className={`rounded-lg border px-4 py-2 text-sm font-medium transition ${
+                mode === value
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-border bg-card hover:bg-muted"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
+
+        {/* Hidden, not removed, so each mode keeps its progress. */}
+        <section hidden={mode !== "cards"}>
+          {totalCards === 0 && (
+            <p className="mb-4 text-center text-sm text-muted-foreground">
+              No cards are marked difficult yet. Turn off "Difficult Only" to see them all.
+            </p>
+          )}
+
           <ProgressBar
             value={progress}
             label={`Card ${
-              currentIndex + 1
+              totalCards === 0 ? 0 : currentIndex + 1
             } of ${totalCards}`}
             className="mb-6"
           />
@@ -471,6 +512,8 @@ function StudyReady({
               definition={
                 currentCard.definition
               }
+              termsFirst={settings.termsFirst}
+              animate={settings.animation}
             />
           )}
 
@@ -544,7 +587,19 @@ function StudyReady({
             </button>
           </div>
         </section>
+
+        <div hidden={mode !== "match"}>
+          <MatchGame deck={deck} />
+        </div>
+        <div hidden={mode !== "quiz"}>
+          <AiPanel deck={deck} mode="quiz" />
+        </div>
+        <div hidden={mode !== "summary"}>
+          <AiPanel deck={deck} mode="summary" />
+        </div>
       </main>
+
+      {settings.timer && <FloatingTimer />}
 
       {settingsOpen && (
         <SettingsDialog

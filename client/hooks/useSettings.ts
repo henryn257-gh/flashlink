@@ -108,6 +108,15 @@ function saveSettings(
   }
 }
 
+function applyTheme(dark: boolean): void {
+  document.documentElement.classList.toggle("dark", dark);
+}
+
+/** Applies the saved theme before any page renders. */
+export function applySavedTheme(): void {
+  applyTheme(loadSettings().darkMode);
+}
+
 export function useSettings() {
   const [settings, setSettings] =
     useState<StudySettings>(
@@ -116,6 +125,7 @@ export function useSettings() {
 
   useEffect(() => {
     saveSettings(settings);
+    applyTheme(settings.darkMode);
   }, [settings]);
 
   const updateSetting = useCallback(

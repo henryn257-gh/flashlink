@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "server": "tsx server/index.ts",
-    "check": "tsc -b"
+    "check": "tsc -b",
+    "start": "tsx server/index.ts"
   },
   "dependencies": {
     "@google/genai": "^1.0.0",
@@ -16,7 +17,8 @@
     "framer-motion": "^12.23.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
-    "react-router-dom": "^7.8.0"
+    "react-router-dom": "^7.8.0",
+    "tsx": "^4.20.3"
   },
   "devDependencies": {
     "@types/express": "^5.0.3",
@@ -26,7 +28,6 @@
     "@vitejs/plugin-react": "^5.0.2",
     "tailwindcss": "^4.1.12",
     "@tailwindcss/vite": "^4.1.12",
-    "tsx": "^4.20.3",
     "typescript": "^5.9.2",
     "vite": "^7.1.3"
   }

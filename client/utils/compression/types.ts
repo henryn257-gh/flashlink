@@ -2,7 +2,8 @@ import type { Deck } from "../../../shared/deck.js";
 
 export type CompressionStrategyName =
   | "single"
-  | "chain";
+  | "chain"
+  | "compact";
 
 export interface CompressionResult {
   strategy: CompressionStrategyName;

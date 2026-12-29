@@ -44,8 +44,8 @@ function StudyTimer({
 }: StudyTimerProps) {
   const [position, setPosition] =
     useState<Position>({
-      x: 24,
-      y: 24,
+      x: 16,
+      y: Math.max(16, window.innerHeight - 170),
     });
 
   const [size, setSize] =
@@ -211,7 +211,7 @@ function StudyTimer({
     >
       <div
         onPointerDown={handleDragStart}
-        className="flex cursor-move select-none items-center justify-between border-b border-border bg-muted/50 px-3 py-2"
+        className="flex touch-none cursor-move select-none items-center justify-between border-b border-border bg-muted/50 px-3 py-2"
       >
         <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
           Timer

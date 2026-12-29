@@ -5,6 +5,7 @@ import type {
   CompressionStrategy,
 } from "./types";
 
+import { compactCompression } from "./compact";
 import { chainCompression } from "./chain";
 import { singleCompression } from "./single";
 
@@ -16,50 +17,17 @@ const strategies: Record<
 > = {
   single: singleCompression,
   chain: chainCompression,
+  compact: compactCompression,
 };
 
-function getUrlLength(
-  result: CompressionResult
-): number {
-  return `/study/${result.strategy}/${result.data}`
-    .length;
-}
-
-function getUrl(
-  result: CompressionResult
-): string {
-  const origin =
-    typeof window !== "undefined"
-      ? window.location.origin
-      : "";
-
-  return `${origin}/study/${result.strategy}/${result.data}`;
-}
-
+/*
+ * Deck data goes after "#", which browsers never send to the server.
+ * Older "single" and "chain" links still decode.
+ */
 export async function encodeDeck(
   deck: Deck
 ): Promise<CompressionResult> {
-  /*
-   * Every strategy gets the same Deck.
-   *
-   * This keeps the strategies independent and lets the
-   * manager decide which representation is best.
-   */
-  const candidates = await Promise.all([
-    singleCompression.encode(deck),
-    chainCompression.encode(deck),
-  ]);
-
-  const best = candidates.reduce(
-    (smallest, candidate) => {
-      return getUrlLength(candidate) <
-        getUrlLength(smallest)
-        ? candidate
-        : smallest;
-    }
-  );
-
-  return best;
+  return compactCompression.encode(deck);
 }
 
 export async function decodeDeck(
@@ -81,7 +49,7 @@ export async function decodeDeck(
 export function getCompressionInfo(
   result: CompressionResult
 ) {
-  const url = getUrl(result);
+  const url = `${window.location.origin}/study#${result.strategy}.${result.data}`;
 
   return {
     strategy: result.strategy,

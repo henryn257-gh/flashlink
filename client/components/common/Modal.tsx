@@ -89,7 +89,7 @@ function Modal({
                 "rounded-lg p-2",
                 "text-muted-foreground",
                 "transition-colors",
-                "hover:bg-slate-100 hover:text-foreground",
+                "hover:bg-muted hover:text-foreground",
                 "focus:outline-none focus-visible:ring-2",
                 "focus-visible:ring-primary",
               ].join(" ")}
