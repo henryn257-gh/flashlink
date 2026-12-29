@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import type { Quiz, Summary } from "../../../shared/ai.js";
+import { AI_LIMITS, type Quiz, type Summary } from "../../../shared/ai.js";
 import type { Deck } from "../../../shared/deck.js";
 import type { Quota } from "../../../shared/quota.js";
 import Button from "../common/Button";
@@ -21,6 +21,7 @@ function AiPanel({ deck, mode, quota, onQuota, refreshQuota }: AiPanelProps) {
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [busy, setBusy] = useState<"summary" | "quiz" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [notes, setNotes] = useState("");
 
   useEffect(() => {
     setSummary(null);
@@ -36,7 +37,7 @@ function AiPanel({ deck, mode, quota, onQuota, refreshQuota }: AiPanelProps) {
       if (kind === "summary") {
         setSummary(await post<Summary>(`/api/ai/${kind}`, { deck }));
       } else {
-        const next = await post<Quiz>(`/api/ai/${kind}`, { deck });
+        const next = await post<Quiz>(`/api/ai/${kind}`, { deck, notes });
         setAnswers({});
         setQuiz(next);
       }
@@ -58,6 +59,19 @@ function AiPanel({ deck, mode, quota, onQuota, refreshQuota }: AiPanelProps) {
       <p className="mt-1 text-sm text-muted-foreground">
         This sends this deck to Google Gemini. AI can make mistakes.
       </p>
+
+      {mode === "quiz" && (
+        <label className="mt-4 block text-sm font-medium">
+          Extra instructions (optional)
+          <input
+            value={notes}
+            onChange={(event) => setNotes(event.target.value)}
+            maxLength={AI_LIMITS.maxNotes}
+            placeholder="e.g. make it harder, 5 questions"
+            className="mt-2 w-full rounded-lg border border-border bg-background px-3 py-2 font-normal"
+          />
+        </label>
+      )}
 
       <Button className="mt-4" onClick={() => run(mode)} disabled={busy !== null || quota?.left === 0}>
         {mode === "summary"

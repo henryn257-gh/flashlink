@@ -13,6 +13,9 @@ interface StudyTimerProps {
   isRunning: boolean;
   isFinished: boolean;
 
+  duration: number;
+  onDurationChange: (seconds: number) => void;
+
   onStart: () => void;
   onPause: () => void;
   onReset: () => void;
@@ -29,7 +32,7 @@ interface Size {
 }
 
 const MIN_WIDTH = 180;
-const MIN_HEIGHT = 120;
+const MIN_HEIGHT = 215;
 
 const MAX_WIDTH = 500;
 const MAX_HEIGHT = 400;
@@ -38,6 +41,8 @@ function StudyTimer({
   secondsRemaining,
   isRunning,
   isFinished,
+  duration,
+  onDurationChange,
   onStart,
   onPause,
   onReset,
@@ -45,13 +50,13 @@ function StudyTimer({
   const [position, setPosition] =
     useState<Position>({
       x: 16,
-      y: Math.max(16, window.innerHeight - 170),
+      y: Math.max(16, window.innerHeight - 235),
     });
 
   const [size, setSize] =
     useState<Size>({
       width: 220,
-      height: 150,
+      height: 215,
     });
 
   const [dragging, setDragging] =
@@ -168,6 +173,12 @@ function StudyTimer({
     };
   }, [dragging, resizing]);
 
+  const setDuration = (minutes: number, seconds: number) => {
+    const clamp = (value: number, max: number) =>
+      Math.min(max, Math.max(0, Math.floor(value) || 0));
+    onDurationChange(clamp(minutes, 180) * 60 + clamp(seconds, 59));
+  };
+
   const handleDragStart = (
     event: React.PointerEvent<HTMLDivElement>
   ) => {
@@ -243,6 +254,37 @@ function StudyTimer({
         >
           {formatTimer(secondsRemaining)}
         </div>
+
+        {!isRunning && (
+          <div className="flex items-center gap-1 text-xs text-muted-foreground">
+            <input
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={180}
+              aria-label="Timer minutes"
+              value={Math.floor(duration / 60)}
+              onChange={(event) =>
+                setDuration(Number(event.target.value), duration % 60)
+              }
+              className="w-14 rounded border border-border bg-background px-1 py-1 text-center text-foreground"
+            />
+            min
+            <input
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={59}
+              aria-label="Timer seconds"
+              value={duration % 60}
+              onChange={(event) =>
+                setDuration(Math.floor(duration / 60), Number(event.target.value))
+              }
+              className="w-14 rounded border border-border bg-background px-1 py-1 text-center text-foreground"
+            />
+            sec
+          </div>
+        )}
 
         {isFinished && (
           <p className="text-xs font-medium text-red-500">

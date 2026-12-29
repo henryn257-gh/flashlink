@@ -1,11 +1,17 @@
 import { useTimer } from "../../hooks/useTimer";
-import { DEFAULT_TIMER_SECONDS } from "../../study/features/timer";
+import { beep, unlockAudio } from "../../utils/beep";
 import StudyTimer from "../common/StudyTimer";
 
+interface FloatingTimerProps {
+  duration: number;
+  onDurationChange: (seconds: number) => void;
+}
+
 /** Mounted only while the Timer setting is on. */
-function FloatingTimer() {
+function FloatingTimer({ duration, onDurationChange }: FloatingTimerProps) {
   const { remaining, isRunning, isComplete, start, stop, reset } = useTimer({
-    duration: DEFAULT_TIMER_SECONDS,
+    duration,
+    onComplete: beep,
   });
 
   return (
@@ -13,7 +19,12 @@ function FloatingTimer() {
       secondsRemaining={remaining}
       isRunning={isRunning}
       isFinished={isComplete}
-      onStart={start}
+      duration={duration}
+      onDurationChange={onDurationChange}
+      onStart={() => {
+        unlockAudio();
+        start();
+      }}
       onPause={stop}
       onReset={reset}
     />

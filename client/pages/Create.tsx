@@ -5,6 +5,9 @@ import {
 } from "react";
 import { useLocation } from "react-router-dom";
 
+import CreatorAi from "../components/create/CreatorAi";
+import type { Theme } from "../../shared/theme.js";
+import { cleanTheme } from "../../shared/theme.js";
 import Button from "../components/common/Button";
 import Card from "../components/common/Card";
 import Navbar from "../components/common/Navbar";
@@ -49,6 +52,7 @@ function Create() {
   const [description, setDescription] =
     useState("");
   const [author, setAuthor] = useState("");
+  const [theme, setTheme] = useState<Theme>();
 
   const [cards, setCards] = useState<DeckCard[]>([
     createCard(),
@@ -90,9 +94,10 @@ function Create() {
       title,
       description,
       author: author.trim() || undefined,
+      theme,
       cards,
     }),
-    [title, description, author, cards]
+    [title, description, author, theme, cards]
   );
 
   /*
@@ -144,6 +149,7 @@ async function loadEditDeck() {
       setTitle(existingDeck.title);
       setDescription(existingDeck.description);
       setAuthor(existingDeck.author ?? "");
+      setTheme(cleanTheme(existingDeck.theme));
 
       setCards(
         existingDeck.cards.length > 0
@@ -415,6 +421,24 @@ async function loadEditDeck() {
 
         <div className="grid gap-8 lg:grid-cols-[1fr_420px]">
           <section className="space-y-6">
+            <CreatorAi
+              theme={theme}
+              onTheme={(next) => {
+                setTheme(next);
+                invalidateGeneratedLink();
+              }}
+              onSet={(set) => {
+                setTitle((current) => current || set.title);
+                setDescription((current) => current || set.description);
+                // Keep anything already written; drop only blank cards.
+                setCards((current) => [
+                  ...current.filter((c) => c.term.trim() || c.definition.trim()),
+                  ...set.cards,
+                ]);
+                invalidateGeneratedLink();
+              }}
+            />
+
             <div className="rounded-2xl border border-border bg-card p-6 shadow-sm">
               <div className="space-y-5">
                 <div>

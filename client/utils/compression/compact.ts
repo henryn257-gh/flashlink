@@ -3,6 +3,7 @@
  * compresses with raw deflate (no gzip header).
  */
 import type { Deck } from "../../../shared/deck.js";
+import { cleanTheme } from "../../../shared/theme.js";
 import { isValidDeck } from "../../../shared/validation.js";
 import { assertCompressionSupport } from "./setup";
 import type { CompressionStrategy } from "./types";
@@ -25,7 +26,10 @@ export const compactCompression: CompressionStrategy = {
       deck.description,
       deck.cards.map((c) => [c.term, c.definition]),
       // Added last, and only if set, so links without a name stay the same.
-      ...(deck.author?.trim() ? [deck.author.trim()] : []),
+      ...(deck.author?.trim() || deck.theme ? [deck.author?.trim() ?? ""] : []),
+      ...(deck.theme
+        ? [[deck.theme.background, deck.theme.accent, deck.theme.objects]]
+        : []),
     ];
     const bytes = await pipe(
       new TextEncoder().encode(JSON.stringify(rows)),
@@ -46,12 +50,15 @@ export const compactCompression: CompressionStrategy = {
       Uint8Array.from(binary, (ch) => ch.charCodeAt(0)),
       new DecompressionStream("deflate-raw")
     );
-    const [title, description, rows, author] = JSON.parse(new TextDecoder().decode(bytes));
+    const [title, description, rows, author, look] = JSON.parse(new TextDecoder().decode(bytes));
     const deck = {
       version: 1,
       title,
       description,
-      ...(author === undefined ? {} : { author }),
+      ...(author ? { author } : {}),
+      ...(Array.isArray(look)
+        ? { theme: cleanTheme({ background: look[0], accent: look[1], objects: look[2] }) }
+        : {}),
       cards: (rows as [string, string][]).map(([term, definition]) => ({ term, definition })),
     };
     if (!isValidDeck(deck)) throw new Error("Invalid deck data.");

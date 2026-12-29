@@ -4,6 +4,8 @@
  * Imported by both the client and server.
  */
 
+import type { Theme } from "./theme.js";
+
 export const DECK_VERSION = 1 as const;
 
 export interface Card {
@@ -17,6 +19,8 @@ export interface Deck {
   description: string;
   /** Optional; older links don't have it. */
   author?: string;
+  /** Optional look; validate with cleanTheme before use. */
+  theme?: Theme;
   cards: Card[];
 }
 

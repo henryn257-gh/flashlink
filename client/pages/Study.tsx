@@ -1,6 +1,6 @@
 import {
-  useCallback,
   useEffect,
+  useMemo,
   useState,
 } from "react";
 import {
@@ -10,6 +10,9 @@ import {
 } from "react-router-dom";
 
 import FloatingTimer from "../components/study/FloatingTimer";
+import ThemeLayer from "../components/study/ThemeLayer";
+import { cleanTheme } from "../../shared/theme.js";
+import { useQuota } from "../hooks/useQuota";
 import MatchGame from "../components/study/MatchGame";
 import AiPanel from "../components/study/AiPanel";
 import Card from "../components/common/Card";
@@ -17,7 +20,6 @@ import Navbar from "../components/common/Navbar";
 import ProgressBar from "../components/common/ProgressBar";
 import SettingsPanel from "../components/common/SettingsPanel";
 
-import type { Quota } from "../../shared/quota.js";
 import type { Deck } from "../../shared/deck.js";
 import type { CompressionStrategyName } from "../utils/compression/types";
 
@@ -237,6 +239,7 @@ function StudyReady({
     setDifficultOnly:
       setDifficultOnlySetting,
     setDarkMode,
+    setTimerSeconds,
   } = useSettings();
 
   const {
@@ -263,16 +266,9 @@ function StudyReady({
   });
 
   const [mode, setMode] = useState<Mode>("cards");
-  const [quota, setQuota] = useState<Quota | null>(null);
-
-  const refreshQuota = useCallback(() => {
-    void fetch("/api/quota")
-      .then((response) => (response.ok ? response.json() : null))
-      .then((next) => next && setQuota(next))
-      .catch(() => {});
-  }, []);
-
-  useEffect(refreshQuota, [refreshQuota]);
+  const { quota, setQuota, refreshQuota } = useQuota();
+  const theme = useMemo(() => cleanTheme(deck.theme), [deck]);
+  const [themeOn, setThemeOn] = useState(true);
 
   const [settingsOpen, setSettingsOpen] =
     useState(false);
@@ -448,7 +444,12 @@ function StudyReady({
     <div className="min-h-screen bg-background">
       <Navbar />
 
-      <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
+      <main
+        className={`mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8 ${
+          // Room to scroll content out from under the floating timer.
+          settings.timer ? "pb-72" : ""
+        }`}
+      >
         <header className="mb-8">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
@@ -488,6 +489,17 @@ function StudyReady({
               >
                 Edit Set
               </button>
+
+              {theme && (
+                <button
+                  type="button"
+                  aria-pressed={themeOn}
+                  onClick={() => setThemeOn(!themeOn)}
+                  className="rounded-lg border border-border px-4 py-2 text-sm font-medium transition hover:bg-muted"
+                >
+                  {themeOn ? "Theme off" : "Theme on"}
+                </button>
+              )}
             </div>
           </div>
         </header>
@@ -619,7 +631,12 @@ function StudyReady({
         </div>
       </main>
 
-      {settings.timer && <FloatingTimer />}
+      {theme && themeOn && <ThemeLayer theme={theme} />}
+
+      {settings.timer && <FloatingTimer
+          duration={settings.timerSeconds}
+          onDurationChange={setTimerSeconds}
+        />}
 
       {settingsOpen && (
         <SettingsDialog

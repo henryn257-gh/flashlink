@@ -94,7 +94,7 @@ export function createApp(ai: Ai | null, clientDir: string, options: QuotaOption
 
   app.post("/api/ai/:kind", async (req, res) => {
     const { kind } = req.params;
-    if (kind !== "summary" && kind !== "quiz") {
+    if (kind !== "summary" && kind !== "quiz" && kind !== "cards" && kind !== "theme") {
       res.status(404).json({ error: "Not found." });
       return;
     }
@@ -102,16 +102,32 @@ export function createApp(ai: Ai | null, clientDir: string, options: QuotaOption
       res.status(503).json({ error: "AI features aren't set up." });
       return;
     }
-    const deck = cleanDeck(req.body?.deck);
-    if (!deck) {
-      res.status(400).json({
-        error: `AI needs 1 to ${AI_LIMITS.maxCards} complete cards and a shorter deck than ${AI_LIMITS.maxChars.toLocaleString("en-US")} characters.`,
-      });
-      return;
-    }
-    if (kind === "quiz" && deck.cards.length < 2) {
-      res.status(400).json({ error: "A quiz needs at least 2 cards." });
-      return;
+    const notes =
+      typeof req.body?.notes === "string"
+        ? req.body.notes.trim().slice(0, AI_LIMITS.maxNotes)
+        : "";
+
+    // Makers work from a typed request; study tools work from a deck.
+    let run: () => Promise<unknown>;
+    if (kind === "cards" || kind === "theme") {
+      if (!notes) {
+        res.status(400).json({ error: "Say what you'd like first." });
+        return;
+      }
+      run = () => ai[kind](notes);
+    } else {
+      const deck = cleanDeck(req.body?.deck);
+      if (!deck) {
+        res.status(400).json({
+          error: `AI needs 1 to ${AI_LIMITS.maxCards} complete cards and a shorter deck than ${AI_LIMITS.maxChars.toLocaleString("en-US")} characters.`,
+        });
+        return;
+      }
+      if (kind === "quiz" && deck.cards.length < 2) {
+        res.status(400).json({ error: "A quiz needs at least 2 cards." });
+        return;
+      }
+      run = kind === "quiz" ? () => ai.quiz(deck, notes) : () => ai.summary(deck);
     }
     const d = quota.device(req);
     if (quota.status(d).left === 0) {
@@ -129,7 +145,7 @@ export function createApp(ai: Ai | null, clientDir: string, options: QuotaOption
     quota.save(req, res, d);
 
     try {
-      res.json(await ai[kind](deck));
+      res.json(await run());
     } catch (error) {
       d.used -= 1;
       res.removeHeader("Set-Cookie");

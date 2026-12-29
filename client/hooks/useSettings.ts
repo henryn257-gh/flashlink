@@ -11,6 +11,7 @@ export interface StudySettings {
   timer: boolean;
   difficultOnly: boolean;
   darkMode: boolean;
+  timerSeconds: number;
 }
 
 export const DEFAULT_SETTINGS: StudySettings = {
@@ -20,6 +21,7 @@ export const DEFAULT_SETTINGS: StudySettings = {
   timer: false,
   difficultOnly: false,
   darkMode: false,
+  timerSeconds: 600,
 };
 
 const STORAGE_KEY =
@@ -84,6 +86,11 @@ function loadSettings(): StudySettings {
         typeof value.darkMode === "boolean"
           ? value.darkMode
           : DEFAULT_SETTINGS.darkMode,
+
+      timerSeconds:
+        typeof value.timerSeconds === "number"
+          ? value.timerSeconds
+          : DEFAULT_SETTINGS.timerSeconds,
     };
   } catch {
     return DEFAULT_SETTINGS;
@@ -202,6 +209,13 @@ export function useSettings() {
     [updateSetting]
   );
 
+  const setTimerSeconds = useCallback(
+    (seconds: number) => {
+      updateSetting("timerSeconds", seconds);
+    },
+    [updateSetting]
+  );
+
   const resetSettings =
     useCallback(() => {
       setSettings(
@@ -226,6 +240,7 @@ export function useSettings() {
     setTimer,
     setDifficultOnly,
     setDarkMode,
+    setTimerSeconds,
 
     resetSettings,
   };
