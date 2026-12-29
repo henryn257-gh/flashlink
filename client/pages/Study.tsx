@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useState,
 } from "react";
@@ -16,6 +17,7 @@ import Navbar from "../components/common/Navbar";
 import ProgressBar from "../components/common/ProgressBar";
 import SettingsPanel from "../components/common/SettingsPanel";
 
+import type { Quota } from "../../shared/quota.js";
 import type { Deck } from "../../shared/deck.js";
 import type { CompressionStrategyName } from "../utils/compression/types";
 
@@ -261,6 +263,16 @@ function StudyReady({
   });
 
   const [mode, setMode] = useState<Mode>("cards");
+  const [quota, setQuota] = useState<Quota | null>(null);
+
+  const refreshQuota = useCallback(() => {
+    void fetch("/api/quota")
+      .then((response) => (response.ok ? response.json() : null))
+      .then((next) => next && setQuota(next))
+      .catch(() => {});
+  }, []);
+
+  useEffect(refreshQuota, [refreshQuota]);
 
   const [settingsOpen, setSettingsOpen] =
     useState(false);
@@ -592,10 +604,10 @@ function StudyReady({
           <MatchGame deck={deck} />
         </div>
         <div hidden={mode !== "quiz"}>
-          <AiPanel deck={deck} mode="quiz" />
+          <AiPanel deck={deck} mode="quiz" quota={quota} onQuota={setQuota} refreshQuota={refreshQuota} />
         </div>
         <div hidden={mode !== "summary"}>
-          <AiPanel deck={deck} mode="summary" />
+          <AiPanel deck={deck} mode="summary" quota={quota} onQuota={setQuota} refreshQuota={refreshQuota} />
         </div>
       </main>
 

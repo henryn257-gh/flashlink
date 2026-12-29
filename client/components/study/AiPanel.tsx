@@ -2,22 +2,20 @@ import { useEffect, useState } from "react";
 
 import type { Quiz, Summary } from "../../../shared/ai.js";
 import type { Deck } from "../../../shared/deck.js";
+import type { Quota } from "../../../shared/quota.js";
 import Button from "../common/Button";
+import { post } from "../../utils/api";
+import UnlockAi from "./UnlockAi";
 
-async function askAi<T>(kind: "summary" | "quiz", deck: Deck): Promise<T> {
-  const response = await fetch(`/api/ai/${kind}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ deck }),
-  });
-  const body = await response.json().catch(() => null);
-  if (!response.ok || !body) {
-    throw new Error(body?.error ?? "The AI request failed. Please try again.");
-  }
-  return body as T;
+interface AiPanelProps {
+  deck: Deck;
+  mode: "summary" | "quiz";
+  quota: Quota | null;
+  onQuota: (quota: Quota) => void;
+  refreshQuota: () => void;
 }
 
-function AiPanel({ deck, mode }: { deck: Deck; mode: "summary" | "quiz" }) {
+function AiPanel({ deck, mode, quota, onQuota, refreshQuota }: AiPanelProps) {
   const [summary, setSummary] = useState<Summary | null>(null);
   const [quiz, setQuiz] = useState<Quiz | null>(null);
   const [answers, setAnswers] = useState<Record<number, number>>({});
@@ -36,15 +34,16 @@ function AiPanel({ deck, mode }: { deck: Deck; mode: "summary" | "quiz" }) {
     setError(null);
     try {
       if (kind === "summary") {
-        setSummary(await askAi<Summary>(kind, deck));
+        setSummary(await post<Summary>(`/api/ai/${kind}`, { deck }));
       } else {
-        const next = await askAi<Quiz>(kind, deck);
+        const next = await post<Quiz>(`/api/ai/${kind}`, { deck });
         setAnswers({});
         setQuiz(next);
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong.");
     } finally {
+      refreshQuota();
       setBusy(null);
     }
   };
@@ -60,11 +59,21 @@ function AiPanel({ deck, mode }: { deck: Deck; mode: "summary" | "quiz" }) {
         This sends this deck to Google Gemini. AI can make mistakes.
       </p>
 
-      <Button className="mt-4" onClick={() => run(mode)} disabled={busy !== null}>
+      <Button className="mt-4" onClick={() => run(mode)} disabled={busy !== null || quota?.left === 0}>
         {mode === "summary"
           ? busy ? "Summarizing…" : "Summarize"
           : busy ? "Writing quiz…" : quiz ? "New quiz" : "Make quiz"}
       </Button>
+
+      {quota && quota.left > 0 && (
+        <p className="mt-2 text-xs text-muted-foreground">
+          {quota.left} AI {quota.left === 1 ? "use" : "uses"} left today
+        </p>
+      )}
+
+      {quota?.left === 0 && (
+        <UnlockAi onUnlocked={onQuota} />
+      )}
 
       {error && (
         <p role="alert" className="mt-4 text-sm text-red-600">

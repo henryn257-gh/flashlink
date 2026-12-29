@@ -5,6 +5,7 @@ import { AI_LIMITS } from "../shared/ai.js";
 import type { Deck } from "../shared/deck.js";
 import { isValidDeck } from "../shared/validation.js";
 import type { Ai } from "./gemini.js";
+import { createQuota, type QuotaOptions } from "./quota.js";
 
 /*
  * In-memory limits so strangers can't burn through the Gemini quota.
@@ -60,13 +61,36 @@ function cleanDeck(value: unknown): Deck | null {
   return deck;
 }
 
-export function createApp(ai: Ai | null, clientDir: string) {
+export function createApp(ai: Ai | null, clientDir: string, options: QuotaOptions) {
   const app = express();
   const allow = createLimiter();
+  const allowUnlock = createLimiter();
+  const quota = createQuota(options);
 
   app.disable("x-powered-by");
   app.set("trust proxy", 1);
   app.use("/api", express.json({ limit: "100kb" }));
+
+  app.get("/api/quota", (req, res) => {
+    const d = quota.device(req);
+    quota.save(req, res, d);
+    res.set("Cache-Control", "no-store").json(quota.status(d));
+  });
+
+  app.post("/api/redeem", (req, res) => {
+    if (!allowUnlock(req.ip ?? "unknown")) {
+      res.status(429).json({ error: "Too many tries. Wait a minute." });
+      return;
+    }
+    const d = quota.device(req);
+    const problem = quota.redeem(d, req.body?.code);
+    if (problem) {
+      res.status(400).json({ error: problem });
+      return;
+    }
+    quota.save(req, res, d);
+    res.json(quota.status(d));
+  });
 
   app.post("/api/ai/:kind", async (req, res) => {
     const { kind } = req.params;
@@ -89,14 +113,27 @@ export function createApp(ai: Ai | null, clientDir: string) {
       res.status(400).json({ error: "A quiz needs at least 2 cards." });
       return;
     }
-    if (!allow(req.ip ?? "unknown")) {
-      res.status(429).json({ error: "AI limit reached. Try again later." });
+    const d = quota.device(req);
+    if (quota.status(d).left === 0) {
+      quota.save(req, res, d);
+      res.status(402).json({ error: "You've used today's free AI." });
       return;
     }
+    if (!allow(req.ip ?? "unknown")) {
+      res.status(429).json({ error: "AI is busy. Try again later." });
+      return;
+    }
+
+    // Count before calling, so parallel requests can't overspend.
+    d.used += 1;
+    quota.save(req, res, d);
 
     try {
       res.json(await ai[kind](deck));
     } catch (error) {
+      d.used -= 1;
+      res.removeHeader("Set-Cookie");
+      quota.save(req, res, d);
       console.error(`AI ${kind} failed:`, error instanceof Error ? error.message : error);
       res.status(502).json({ error: "The AI request failed. Please try again." });
     }
