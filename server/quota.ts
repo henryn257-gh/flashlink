@@ -27,7 +27,20 @@ export interface Device {
 
 export function createQuota({ secret, freePerDay, promoCodes }: QuotaOptions) {
   const devices = new Map<string, Device>();
-  const codes = new Set(promoCodes.map((c) => c.trim().toUpperCase()).filter(Boolean));
+  /*
+   * Each entry is "CODE" or "CODE:YYYY-MM-DD" (last day it works, UTC).
+   * A badly written date disables the code.
+   */
+  const codes = new Map<string, number>();
+  for (const entry of promoCodes) {
+    const [name = "", date, extra] = entry.split(":").map((part) => part.trim());
+    let expires = Infinity;
+    if (date !== undefined) {
+      const valid = /^\d{4}-\d{2}-\d{2}$/.test(date) && extra === undefined;
+      expires = valid ? Date.parse(`${date}T23:59:59.999Z`) : NaN;
+    }
+    if (name && !Number.isNaN(expires)) codes.set(name.toUpperCase(), expires);
+  }
   let memoryDay = "";
 
   const mac = (body: string) =>
@@ -93,7 +106,9 @@ export function createQuota({ secret, freePerDay, promoCodes }: QuotaOptions) {
 
     redeem(d: Device, code: unknown): string | null {
       const clean = typeof code === "string" ? code.trim().toUpperCase() : "";
-      if (!codes.has(clean)) return "That code isn't valid.";
+      const expires = codes.get(clean);
+      if (expires === undefined) return "That code isn't valid.";
+      if (Date.now() > expires) return "That code has expired.";
       if (d.codes.includes(clean)) return "You already used that code today.";
       d.codes.push(clean);
       return null;
